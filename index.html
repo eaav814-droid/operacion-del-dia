@@ -148,7 +148,10 @@ ul.rules{margin:0;padding-left:1.1rem;display:grid;gap:6px;font-size:.9rem}
 
     <div class="card" id="cardDir" hidden>
       <div class="step"><b>2</b><h2>Dirección de hoy</h2></div>
+      <div class="field" id="campoPron" hidden><label>Tu pronóstico para <span id="firmaPron">Funding Pips</span> (antes de sortear)</label>
+        <div class="chips"><button type="button" class="chip" id="pronCompra" aria-pressed="false">Compra</button><button type="button" class="chip" id="pronVenta" aria-pressed="false">Venta</button></div></div>
       <div class="dir none" id="dir">Todavía no sorteada</div>
+      <p class="small" style="margin:0;text-align:center" id="fuenteDir" hidden></p>
       <button type="button" id="sortear">Sortear dirección</button>
       <p class="small" style="margin:0" id="notaSorteo">Un sorteo por firma: todas las cuentas de <b>Funding Pips</b> van en una dirección y las de <b>FundedNext</b> en otra, independiente. Dentro de una misma firma nunca abras direcciones opuestas: es cobertura entre cuentas y está prohibida.</p>
     </div>
@@ -178,6 +181,12 @@ ul.rules{margin:0;padding-left:1.1rem;display:grid;gap:6px;font-size:.9rem}
       <p class="small" style="margin:0">Cuando toque el TP, el SL o la cierres a las 4:30, escribe el balance nuevo. Se guarda en el historial y la cuenta queda lista para mañana.</p>
       <div class="field"><label for="balanceNuevo">Balance después de cerrar</label>
         <input id="balanceNuevo" type="text" inputmode="decimal" autocomplete="off"></div>
+      <div class="field"><label for="cierreOp">Cómo cerró</label>
+        <select id="cierreOp"><option value="">Elige…</option><option value="TP">Tocó el TP</option><option value="SL">Tocó el SL</option><option value="430">La cerré a las 4:30 (o a mano)</option></select></div>
+      <div class="field"><label for="loteOp">Lote que usaste</label>
+        <input id="loteOp" type="text" inputmode="decimal" autocomplete="off"></div>
+      <div class="field"><label for="fechaOp">Fecha de la operación (cámbiala solo si registras un día anterior)</label>
+        <input id="fechaOp" type="date"></div>
       <button type="button" id="registrar">Guardar resultado</button>
       <div class="note" id="avisoRegistro" hidden></div>
     </div>
@@ -238,11 +247,13 @@ ul.rules{margin:0;padding-left:1.1rem;display:grid;gap:6px;font-size:.9rem}
     </div>
     <div class="card">
       <h2>Respaldo de tus datos</h2>
-      <p class="small" style="margin:0">Tus cuentas, sorteos e historial se guardan solo en este navegador. Copia el respaldo de vez en cuando y guárdalo en WhatsApp o en tus notas. Si cambias de teléfono o se borran los datos, pégalo abajo y toca Restaurar.</p>
-      <div class="btns"><button type="button" id="copiarRespaldo">Copiar respaldo</button></div>
+      <p class="small" style="margin:0">Tus cuentas, sorteos e historial se guardan solo en este navegador. Descarga el respaldo de vez en cuando y guarda el archivo. Si cambias de teléfono o se borran los datos, carga el archivo (o pega el texto) abajo y toca Restaurar.</p>
+      <div class="btns"><button type="button" id="descargarRespaldo">Descargar respaldo</button><button type="button" class="ghost" id="copiarRespaldo">Copiar como texto</button></div>
+      <div class="field"><label for="archivoRespaldo">Cargar un archivo de respaldo</label>
+        <input type="file" id="archivoRespaldo" accept=".json,.txt,application/json,text/plain"></div>
       <div class="field"><label for="textoRespaldo">Respaldo</label>
         <textarea id="textoRespaldo" rows="4" style="font:500 .8rem var(--f-mono);padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%"></textarea></div>
-      <div class="btns"><button type="button" class="ghost" id="restaurar">Restaurar desde el texto</button></div>
+      <div class="btns"><button type="button" class="ghost" id="restaurar">Restaurar</button></div>
       <div class="note" id="avisoRespaldo" hidden></div>
     </div>
   </section>
@@ -276,7 +287,7 @@ const INST = {
 };
 /* Reglas por firma: riesgo máximo por operación, metas por fase y límites por defecto */
 const FIRMAS = {
-  FP: { nombre:'Funding Pips', riesgo:0.031, meta:{r1:10, r2:8, fund:4}, diario:4, total:12 },
+  FP: { nombre:'Funding Pips', riesgo:0.031, meta:{r1:10, r2:6, fund:4}, diario:4, total:12 },
   FN: { nombre:'FundedNext',   riesgo:0.028, meta:{r1:8,  r2:5, fund:4}, diario:5, total:10 }
 };
 const firma = c => FIRMAS[c?.firma] || FIRMAS.FP;
@@ -362,7 +373,16 @@ const S = { cuentas: [], hist: [], sorteo: null, sel: null, editando: null, db: 
 // Un sorteo por firma. Los sorteos viejos (un solo "dir") valen para todas las cuentas.
 const dirDe = c => { const s = S.sorteo; if (!s) return 0; if (s.dirs) return s.dirs[(c && c.firma) || 'FP'] || 0; return s.dir || 0; };
 const txtDir = d => d === 1 ? 'Compra' : d === -1 ? 'Venta' : '—';
-const META_DEF = {r1:10, r2:8, fund:4};
+const META_DEF = {r1:10, r2:6, fund:4};
+// Pronóstico propio (prueba del ojo): uno por firma y por día, fijado antes del sorteo.
+const firmaId = c => (c && c.firma) || 'FP';
+function pronLeer(f){ try { return JSON.parse(prefs('odd_pron_' + (f || S.hoy)) || '{}'); } catch(e){ return {}; } }
+const pronDe = (c, f) => pronLeer(f)[firmaId(c)] || 0;
+function monedaDe(c, f){
+  const s = (!f || f === S.hoy) ? S.sorteo : ((Local.leer().sorteos || {})[f] || null);
+  if (!s) return 0; if (s.dirs) return s.dirs[firmaId(c)] || 0; return s.dir || 0;
+}
+const dirUsada = (c, f) => pronDe(c, f) || monedaDe(c, f);
 const NOMBRE_TIPO = {r1:'Reto · Fase 1', r2:'Reto · Fase 2', fund:'Fondeada'};
 
 function prefs(k, v){ try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch(e){ return null; } }
@@ -390,6 +410,10 @@ async function guardarSorteo(s){
 }
 function cargarLocal(){
   const d = Local.leer();
+  // Las dos operaciones del 17/11 fueron tu pronóstico (pronósticos 1 y 2 de la prueba del ojo).
+  let cambio = false;
+  (d.hist || []).forEach(h => { if (h.tipo === 'operacion' && h.fecha === '2026-11-17' && !h.fuente) { h.fuente = 'propia'; h.cierre = h.resultado > 0 ? 'TP' : 'SL'; cambio = true; } });
+  if (cambio) Local.guardar(d);
   S.cuentas = d.cuentas || [];
   S.hist = (d.hist || []).slice().sort((a,b)=>b.ts-a.ts);
   S.sorteo = (d.sorteos||{})[S.hoy] || null;
@@ -504,15 +528,22 @@ function renderHoy(){
   if (!not && c.tipo === 'fund') { an.hidden=false; an.classList.add('warn'); an.textContent='En la cuenta fondeada este paso es obligatorio antes de abrir.'; }
 
   // dirección
-  const dir = dirDe(c);
+  const pron = pronDe(c), mon = dirDe(c), dir = dirUsada(c);
   const el = $('dir');
+  $('firmaPron').textContent = firma(c).nombre;
+  $('pronCompra').setAttribute('aria-pressed', pron === 1); $('pronVenta').setAttribute('aria-pressed', pron === -1);
+  $('pronCompra').disabled = $('pronVenta').disabled = !!S.sorteo;   // después del sorteo no se cambia
   if (S.sorteo) $('notaSorteo').textContent = S.sorteo.dirs
-    ? 'Funding Pips: ' + txtDir(S.sorteo.dirs.FP) + ' · FundedNext: ' + txtDir(S.sorteo.dirs.FN) + '. Todas las cuentas de una misma firma van en la misma dirección.'
+    ? 'Moneda de hoy · Funding Pips: ' + txtDir(S.sorteo.dirs.FP) + ' · FundedNext: ' + txtDir(S.sorteo.dirs.FN) + '. Dentro de una misma firma, todas las cuentas van en la misma dirección.'
     : 'Sorteo único de hoy: vale para todas tus cuentas.';
   if (dir === 1) { el.textContent = 'COMPRA (Buy)'; el.className = 'dir buy'; }
   else if (dir === -1) { el.textContent = 'VENTA (Sell)'; el.className = 'dir sell'; }
   else { el.textContent = 'Todavía no sorteada'; el.className = 'dir none'; }
-  $('sortear').hidden = dir !== 0;
+  $('fuenteDir').textContent = pron ? 'Operas tu pronóstico' + (mon ? ' · la moneda dijo ' + txtDir(mon) : '') : '';
+  $('fuenteDir').hidden = !pron;
+  $('sortear').hidden = !!S.sorteo;
+  if (!$('fechaOp').value) $('fechaOp').value = S.hoy;
+  $('fechaOp').max = S.hoy;
 
   // lote
   const lote = $('lote'), esc = $('escenarios'), det = $('detalleLote');
@@ -542,6 +573,7 @@ function renderHoy(){
     const lim = {meta:'lo justo para llegar a la meta', riesgo:'tope de ' + (firma(c).riesgo*100).toFixed(1) + '% por operación', diario:'límite de pérdida diaria', total:'distancia al piso total'};
     dd('Lo que fija el lote', lim[r.limitante]);
   }
+  $('loteOp').placeholder = S.loteHoy ? S.loteHoy.toFixed(2) + ' (el de la app; cámbialo si usaste otro)' : 'ej. 0.07';
 
   // niveles
   const e = num($('entrada').value);
@@ -671,7 +703,7 @@ function renderHist(){
     const tr = document.createElement('tr');
     const td = (t, cls) => { const x=document.createElement('td'); x.textContent=t; if(cls) x.className=cls; tr.appendChild(x); };
     td(fechaCorta(h.fecha)); td(h.numero ? '#'+h.numero : nombre(h.cuenta));
-    td(h.tipo==='cobro' ? 'Cobro' : h.dir===1 ? 'Compra' : h.dir===-1 ? 'Venta' : '—');
+    td((h.tipo==='cobro' ? 'Cobro' : h.dir===1 ? 'Compra' : h.dir===-1 ? 'Venta' : '—') + (h.fuente==='propia' ? ' · tú' : '') + (h.cierre ? ' · ' + (h.cierre==='430' ? '4:30' : h.cierre) : ''));
     td(h.lote ? h.lote.toFixed(2) : '', 'n');
     td(fmtS(h.resultado), 'n ' + (h.resultado>=0?'pos':'neg'));
     td(fmt(h.balDespues), 'n');
@@ -689,6 +721,9 @@ function renderHist(){
   f('Compras', comp.length ? comp.length + ' · ' + fmtS(sum(comp)) : '—');
   f('Ventas', vent.length ? vent.length + ' · ' + fmtS(sum(vent)) : '—');
   f('Cobrado en total', cob.length ? fmt(sum(cob)) : '$0.00', cob.length ? 'pos' : '');
+  // Operaciones hechas con tu pronóstico en vez de la moneda (prueba del 17/11)
+  const ojo = ops.filter(h => h.fuente === 'propia');
+  if (ojo.length) f('Con tu pronóstico', ojo.length + ' · ' + ojo.filter(h => h.cierre === 'TP').length + ' TP · ' + ojo.filter(h => h.cierre === 'SL').length + ' SL');
 }
 
 /* ============ Acciones ============ */
@@ -708,6 +743,13 @@ document.querySelectorAll('input[name="noticias"]').forEach(r => r.addEventListe
 $('horaNoticia').addEventListener('input', () => { prefs('odd_hora_'+S.hoy, $('horaNoticia').value); renderHoy(); });
 $('entrada').addEventListener('input', () => { prefs('odd_ent_'+S.hoy, $('entrada').value); renderHoy(); });
 
+function ponerPron(v){
+  const c = cuentaSel(); if (!c || S.sorteo) return;      // después del sorteo ya no se cambia
+  const p = pronLeer(); p[firmaId(c)] = v; prefs('odd_pron_' + S.hoy, JSON.stringify(p)); renderHoy();
+}
+$('pronCompra').onclick = () => ponerPron(1);
+$('pronVenta').onclick = () => ponerPron(-1);
+
 $('sortear').onclick = async () => {
   if (S.sorteo) return;
   const a = new Uint8Array(2); crypto.getRandomValues(a);
@@ -724,18 +766,24 @@ $('registrar').onclick = async () => {
   const nuevo = num($('balanceNuevo').value);
   if (!c) return;
   if (!isFinite(nuevo) || nuevo <= 0) { av.classList.add('bad'); av.textContent='Escribe el balance que muestra MetaTrader después de cerrar.'; return; }
+  if (!$('cierreOp').value) { av.classList.add('bad'); av.textContent='Elige cómo cerró: TP, SL o a las 4:30.'; return; }
   const antes = c.balance;
   const r = calcularLote(c, antes, perdidaHoy(c));
-  const h = { ts: Date.now(), fecha: S.hoy, cuenta: c.id, numero: c.numero, tipo:'operacion', dir: dirDe(c), lote: S.loteHoy || r.lote || null, activo: c.activo || 'EURUSD',
-              entrada: isFinite(num($('entrada').value)) ? num($('entrada').value) : null, resultado: +(nuevo - antes).toFixed(2), balAntes: antes, balDespues: nuevo };
+  const fecha = ($('fechaOp').value && $('fechaOp').value <= S.hoy) ? $('fechaOp').value : S.hoy;
+  const pron = pronDe(c, fecha), mon = monedaDe(c, fecha);
+  const loteU = num($('loteOp').value);
+  const h = { ts: fecha === S.hoy ? Date.now() : Date.parse(fecha + 'T20:30:00Z'), fecha, cuenta: c.id, numero: c.numero, tipo:'operacion',
+              dir: pron || mon || null, fuente: pron ? 'propia' : (mon ? 'moneda' : null), dirMoneda: mon || null, cierre: $('cierreOp').value,
+              lote: (isFinite(loteU) && loteU > 0) ? loteU : (S.loteHoy || r.lote || null), activo: c.activo || 'EURUSD',
+              entrada: (fecha === S.hoy && isFinite(num($('entrada').value))) ? num($('entrada').value) : null, resultado: +(nuevo - antes).toFixed(2), balAntes: antes, balDespues: nuevo };
   $('registrar').disabled = true;
   try {
     await agregarHist(h);
     const upd = {...c, balance: nuevo};
     if (c.tipo === 'fund' && !c.cicloInicio) upd.cicloInicio = S.hoy;
     await guardarCuenta(upd);
-    av.classList.add('ok'); av.textContent = 'Guardado: ' + fmtS(h.resultado) + '. Balance ' + fmt(nuevo) + '.';
-    $('balanceNuevo').value = '';
+    av.classList.add('ok'); av.textContent = 'Guardado: ' + fmtS(h.resultado) + '. Balance ' + fmt(nuevo) + '.' + (h.fuente === 'propia' ? ' Cuenta para la prueba de tu ojo.' : '');
+    $('balanceNuevo').value = ''; $('loteOp').value = ''; $('cierreOp').value = ''; $('fechaOp').value = S.hoy;
   } catch(e){ av.classList.add('bad'); av.textContent = 'No se pudo guardar: ' + (e.message||e.code) + '. Inténtalo de nuevo.'; }
   finally { $('registrar').disabled = false; }
 };
@@ -774,11 +822,33 @@ render();
 $('sync').textContent = 'Datos guardados en este teléfono · haz un respaldo de vez en cuando';
 cargarLocal();
 
+const resumenRespaldo = d => (d.cuentas||[]).length + ' cuentas y ' + (d.hist||[]).length + ' movimientos';
+$('descargarRespaldo').onclick = () => {
+  const d = Local.leer(); const txt = JSON.stringify(d);
+  const t = new Date(), p = n => String(n).padStart(2,'0');
+  const nombre = 'respaldo_' + t.getFullYear() + '-' + p(t.getMonth()+1) + '-' + p(t.getDate()) + '.json';
+  const url = URL.createObjectURL(new Blob([txt], {type: 'application/json'}));
+  const a = document.createElement('a'); a.href = url; a.download = nombre;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+  const av = $('avisoRespaldo'); av.hidden = false; av.className = 'note ok';
+  av.textContent = 'Archivo ' + nombre + ' descargado (' + resumenRespaldo(d) + '). Lo encuentras en Descargas.';
+};
+$('archivoRespaldo').onchange = e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    $('textoRespaldo').value = String(r.result || '');
+    const av = $('avisoRespaldo'); av.hidden = false; av.className = 'note';
+    try { const d = JSON.parse($('textoRespaldo').value.trim()); av.classList.add('ok'); av.textContent = 'Archivo cargado: ' + resumenRespaldo(d) + '. Toca "Restaurar" para usarlo.'; }
+    catch(err){ av.classList.add('bad'); av.textContent = 'Ese archivo no es un respaldo válido o está incompleto.'; }
+  };
+  r.readAsText(f);
+};
 $('copiarRespaldo').onclick = async () => {
-  const txt = JSON.stringify(Local.leer());
+  const d = Local.leer(); const txt = JSON.stringify(d);
   $('textoRespaldo').value = txt;
   const av = $('avisoRespaldo'); av.hidden = false; av.className = 'note';
-  try { await navigator.clipboard.writeText(txt); av.classList.add('ok'); av.textContent = 'Respaldo copiado. Pégalo en WhatsApp o en tus notas.'; }
+  try { await navigator.clipboard.writeText(txt); av.classList.add('ok'); av.textContent = 'Respaldo copiado (' + resumenRespaldo(d) + ', ' + txt.length + ' caracteres).'; }
   catch(e){ $('textoRespaldo').select(); av.classList.add('warn'); av.textContent = 'Selecciona el texto de arriba y cópialo a mano.'; }
 };
 $('restaurar').onclick = () => {
@@ -788,7 +858,7 @@ $('restaurar').onclick = () => {
     if (!d || !Array.isArray(d.cuentas)) throw new Error('formato');
     Local.guardar({cuentas: d.cuentas, hist: d.hist || [], sorteos: d.sorteos || {}});
     cargarLocal(); av.classList.add('ok'); av.textContent = 'Datos restaurados: ' + d.cuentas.length + ' cuentas y ' + (d.hist||[]).length + ' movimientos.';
-  } catch(e){ av.classList.add('bad'); av.textContent = 'Ese texto no es un respaldo válido. Pega el texto completo que copiaste con "Copiar respaldo".'; }
+  } catch(e){ av.classList.add('bad'); av.textContent = 'Ese respaldo no es válido o está incompleto. Carga el archivo descargado o pega el texto completo.'; }
 };
 </script>
 
