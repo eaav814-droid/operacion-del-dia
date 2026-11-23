@@ -294,6 +294,8 @@ const firma = c => FIRMAS[c?.firma] || FIRMAS.FP;
 const comision = I => (I.com ?? COMISION_LOTE);
 var COMISION_LOTE = 5;            // USD por lote ida y vuelta, se cobra al abrir (índices de FundedNext: 0)
 const RIESGO_MAX = 0.031;         // 3.1% del tamaño por operación
+// Tope de riesgo: en las fases, 3.5% (lote audaz: lo justo para la meta con un TP); en la fondeada, 3.1%.
+const riesgoMax = c => c?.tipo === 'fund' ? 0.031 : 0.035;
 const COLCHON_TOTAL = 0.005;      // 0.5% de margen sobre el piso total
 const DIA_GANADOR = 0.005;        // 0.5% del tamaño = día ganador (regla del 95%)
 const DIAS_GANADORES = 3;
@@ -340,7 +342,7 @@ function calcularLote(c, balance, perdidaHoy){
   if (falta <= 0) { r.estado = 'meta'; return r; }
   const cents = x => Math.floor(x*100 + 1e-9);
   const lMeta   = Math.ceil(falta / netoMetaPorLote * 100 - 1e-9);
-  const lRiesgo = cents(ini*firma(c).riesgo / (I.sl*I.usdLote));
+  const lRiesgo = cents(ini*riesgoMax(c) / (I.sl*I.usdLote));
   const lDiario = cents((limiteDiario - Math.max(0, perdidaHoy)) / perdidaPorLote);
   const lTotal  = cents((balance - pisoTotal - ini*COLCHON_TOTAL) / perdidaPorLote);
   const l = Math.min(lMeta, lRiesgo, lDiario, lTotal);
@@ -447,6 +449,8 @@ function renderHoy(){
   ['cardCuenta','cardNoticias','cardDir','cardLote','cardNiveles','cardCierre','cardReglas'].forEach(id => $(id).hidden = !hay);
   if (!hay) return;
   const c = cuentaSel(); S.sel = c.id;
+  // El precio de entrada es de cada cuenta (antes se compartía y mezclaba oro con S&P)
+  if (S.entCta !== c.id) { S.entCta = c.id; $('entrada').value = prefs('odd_ent_' + S.hoy + '_' + c.id) || ''; }
 
   // chips
   const chips = $('chipsCuentas'); chips.textContent = '';
@@ -570,7 +574,7 @@ function renderHoy(){
     const dd = (k,v) => { const a=document.createElement('dt'); a.textContent=k; const b=document.createElement('dd'); b.textContent=v; det.append(a,b); };
     dd('Riesgo de la operación', (r.lote*I.sl*I.usdLote/c.tamano*100).toFixed(2) + '% del tamaño');
     dd('Comisión al abrir', fmt(r.comision));
-    const lim = {meta:'lo justo para llegar a la meta', riesgo:'tope de ' + (firma(c).riesgo*100).toFixed(1) + '% por operación', diario:'límite de pérdida diaria', total:'distancia al piso total'};
+    const lim = {meta:'lo justo para llegar a la meta', riesgo:'tope de ' + (riesgoMax(c)*100).toFixed(1) + '% por operación', diario:'límite de pérdida diaria', total:'distancia al piso total'};
     dd('Lo que fija el lote', lim[r.limitante]);
   }
   $('loteOp').placeholder = S.loteHoy ? S.loteHoy.toFixed(2) + ' (el de la app; cámbialo si usaste otro)' : 'ej. 0.07';
@@ -741,7 +745,7 @@ $('balance').addEventListener('change', async () => {
 });
 document.querySelectorAll('input[name="noticias"]').forEach(r => r.addEventListener('change', () => { prefs('odd_not_'+S.hoy, r.value); renderHoy(); }));
 $('horaNoticia').addEventListener('input', () => { prefs('odd_hora_'+S.hoy, $('horaNoticia').value); renderHoy(); });
-$('entrada').addEventListener('input', () => { prefs('odd_ent_'+S.hoy, $('entrada').value); renderHoy(); });
+$('entrada').addEventListener('input', () => { const c = cuentaSel(); if (c) prefs('odd_ent_' + S.hoy + '_' + c.id, $('entrada').value); renderHoy(); });
 
 function ponerPron(v){
   const c = cuentaSel(); if (!c || S.sorteo) return;      // después del sorteo ya no se cambia
@@ -815,7 +819,6 @@ $('guardarCuenta').onclick = async () => {
   S.sel = prefs('odd_sel');
   const n = prefs('odd_not_'+S.hoy); if (n) { const r = document.querySelector('input[name="noticias"][value="'+n+'"]'); if (r) r.checked = true; }
   const h = prefs('odd_hora_'+S.hoy); if (h) $('horaNoticia').value = h;
-  const e = prefs('odd_ent_'+S.hoy); if (e) $('entrada').value = e;
 })();
 render();
 
