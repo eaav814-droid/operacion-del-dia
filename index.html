@@ -287,7 +287,7 @@ const INST = {
 };
 /* Reglas por firma: riesgo máximo por operación, metas por fase y límites por defecto */
 const FIRMAS = {
-  FP: { nombre:'Funding Pips', riesgo:0.031, meta:{r1:10, r2:6, fund:4}, diario:4, total:12 },
+  FP: { nombre:'Funding Pips', riesgo:0.031, meta:{r1:10, r2:8, fund:4}, diario:4, total:12 },
   FN: { nombre:'FundedNext',   riesgo:0.028, meta:{r1:8,  r2:5, fund:4}, diario:5, total:10 }
 };
 const firma = c => FIRMAS[c?.firma] || FIRMAS.FP;
@@ -375,7 +375,7 @@ const S = { cuentas: [], hist: [], sorteo: null, sel: null, editando: null, db: 
 // Un sorteo por firma. Los sorteos viejos (un solo "dir") valen para todas las cuentas.
 const dirDe = c => { const s = S.sorteo; if (!s) return 0; if (s.dirs) return s.dirs[(c && c.firma) || 'FP'] || 0; return s.dir || 0; };
 const txtDir = d => d === 1 ? 'Compra' : d === -1 ? 'Venta' : '—';
-const META_DEF = {r1:10, r2:6, fund:4};
+const META_DEF = {r1:10, r2:8, fund:4};
 // Pronóstico propio (prueba del ojo): uno por firma y por día, fijado antes del sorteo.
 const firmaId = c => (c && c.firma) || 'FP';
 function pronLeer(f){ try { return JSON.parse(prefs('odd_pron_' + (f || S.hoy)) || '{}'); } catch(e){ return {}; } }
