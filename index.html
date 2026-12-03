@@ -281,7 +281,7 @@ ul.rules{margin:0;padding-left:1.1rem;display:grid;gap:6px;font-size:.9rem}
 /* Cada activo: SL y TP en su unidad (pips en EUR/USD, dólares por onza en oro),
    cuánto vale 1 unidad con 1 lote, y márgenes de deslizamiento en la misma unidad. */
 const INST = {
-  EURUSD: { nombre:'EUR/USD', sl:15, tp:22.5, unidad:0.0001, usdLote:10,  deslizSL:5, deslizMeta:3, dec:5, ph:'1.11170', slTxt:'15 pips', tpTxt:'22.5 pips' },
+  EURUSD: { nombre:'EUR/USD', sl:20, tp:30, unidad:0.0001, usdLote:10,  deslizSL:5, deslizMeta:3, dec:5, ph:'1.11170', slTxt:'20 pips', tpTxt:'30 pips' },
   XAUUSD: { nombre:'Oro',     sl:17, tp:25.5, unidad:1,      usdLote:100, deslizSL:3, deslizMeta:2, dec:2, ph:'3895.20', slTxt:'$17',     tpTxt:'$25.50' },
   SPX500: { nombre:'S&P 500', sl:25, tp:37.5, unidad:1,      usdLote:10,  deslizSL:3, deslizMeta:2, dec:2, ph:'6054.50', slTxt:'25 puntos', tpTxt:'37.5 puntos', com:0 }
 };
@@ -337,8 +337,8 @@ function calcularLote(c, balance, perdidaHoy){
   const limiteDiario = ini * c.diario/100;
   const r = {metaUSD, falta, pisoTotal, limiteDiario, lote:0, estado:'ok', motivo:''};
   const I = inst(c);
-  const perdidaPorLote = I.sl*I.usdLote + comision(I) + I.deslizSL*I.usdLote;      // EUR/USD 205 · oro 2005 · S&P 280
-  const netoMetaPorLote = I.tp*I.usdLote - comision(I) - I.deslizMeta*I.usdLote;   // EUR/USD 190 · oro 2345 · S&P 355
+  const perdidaPorLote = I.sl*I.usdLote + comision(I) + I.deslizSL*I.usdLote;      // EUR/USD 255 · oro 2005 · S&P 280
+  const netoMetaPorLote = I.tp*I.usdLote - comision(I) - I.deslizMeta*I.usdLote;   // EUR/USD 265 · oro 2345 · S&P 355
   if (falta <= 0) { r.estado = 'meta'; return r; }
   const cents = x => Math.floor(x*100 + 1e-9);
   const lMeta   = Math.ceil(falta / netoMetaPorLote * 100 - 1e-9);
