@@ -135,13 +135,12 @@ ul.rules{margin:0;padding-left:1.1rem;display:grid;gap:6px;font-size:.9rem}
 
     <div class="card" id="cardNoticias" hidden>
       <div class="step"><b>1</b><h2>Noticias de hoy</h2></div>
-      <p class="small" style="margin:0">Abre el <a href="https://www.forexfactory.com/calendar" target="_blank" rel="noopener">calendario de Forex Factory</a> y mira si hoy hay noticias <b>rojas</b> de <b>USD</b> (y de <b>EUR</b> si operas EUR/USD).</p>
+      <p class="small" style="margin:0"><b>Antes de sortear</b>, abre el <a href="https://www.forexfactory.com/calendar" target="_blank" rel="noopener">calendario de Forex Factory</a> (si no carga, el de <a href="https://es.investing.com/economic-calendar/" target="_blank" rel="noopener">Investing</a>) y mira si hoy hay noticias <b>rojas</b> de <b>USD</b> (y de <b>EUR</b> si operas EUR/USD). Sin este paso la app no te muestra el lote.</p>
       <div class="opts" role="radiogroup" aria-label="Noticias de hoy">
-        <label class="opt"><input type="radio" name="noticias" id="not-no" value="no"><span>No hay noticias rojas que me afecten hoy</span></label>
-        <label class="opt"><input type="radio" name="noticias" id="not-man" value="manana"><span>Hay una en la mañana, antes de que yo abra</span></label>
-        <label class="opt"><input type="radio" name="noticias" id="not-tar" value="tarde"><span>Hay una después de abrir y antes de las 4:30 PM</span></label>
+        <label class="opt"><input type="radio" name="noticias" id="not-no" value="no"><span>Hoy no hay noticias rojas de USD ni EUR antes de las 4:30 PM</span></label>
+        <label class="opt"><input type="radio" name="noticias" id="not-si" value="hora"><span>Sí hay una (escribo la hora de la última antes de las 4:30 PM)</span></label>
       </div>
-      <div class="field" id="campoHoraNoticia" hidden><label for="horaNoticia">Hora de la última noticia de la mañana (tu hora)</label>
+      <div class="field" id="campoHoraNoticia" hidden><label for="horaNoticia">Hora de la noticia roja (tu hora, Caracas)</label>
         <input id="horaNoticia" type="time"></div>
       <div class="note" id="avisoNoticias" hidden></div>
     </div>
@@ -194,6 +193,7 @@ ul.rules{margin:0;padding-left:1.1rem;display:grid;gap:6px;font-size:.9rem}
     <div class="card" id="cardReglas" hidden>
       <h2>Reglas que no cambian</h2>
       <ul class="rules">
+        <li>Primero las noticias, después la moneda. Con noticia roja de USD o EUR, se abre 10 minutos después, nunca antes.</li>
         <li>Una operación al día, de lunes a viernes.</li>
         <li>La dirección la decide el sorteo, nunca la gráfica.</li>
         <li>SL y TP puestos siempre. No se mueven ni se cierra antes.</li>
@@ -214,7 +214,7 @@ ul.rules{margin:0;padding-left:1.1rem;display:grid;gap:6px;font-size:.9rem}
       <h2 id="tituloForm">Agregar cuenta</h2>
       <div class="note warn" style="margin:0">Cada cuenta nueva que compres empieza en el <b>reto, Fase 1</b>, aunque ya tengas otra fondeada. Las firmas no dan cuentas fondeadas nuevas por haber pasado una.</div>
       <div class="field"><label for="fFirma">Firma</label>
-        <select id="fFirma"><option value="FP">Funding Pips (2 Step Flex)</option><option value="FN">FundedNext (Stellar 2-Step)</option></select></div>
+        <select id="fFirma"><option value="FP5">Funding Pips (2 Step 8%/5%, diario 5%)</option><option value="FP">Funding Pips (2 Step Flex 10%/8%)</option><option value="FN">FundedNext (Stellar 2-Step)</option></select></div>
       <div class="row">
         <div class="field"><label for="fNumero">Número de cuenta</label><input id="fNumero" type="text" inputmode="numeric" autocomplete="off"></div>
         <div class="field"><label for="fTamano">Tamaño ($)</label><input id="fTamano" type="text" inputmode="decimal" value="5000"></div>
@@ -287,7 +287,8 @@ const INST = {
 };
 /* Reglas por firma: riesgo máximo por operación, metas por fase y límites por defecto */
 const FIRMAS = {
-  FP: { nombre:'Funding Pips', riesgo:0.031, meta:{r1:10, r2:8, fund:4}, diario:4, total:12 },
+  FP5:{ nombre:'Funding Pips', riesgo:0.031, meta:{r1:8,  r2:5, fund:4}, diario:5, total:10, diasMin:3 },   // 2 Step (8%/5%, diario 5%)
+  FP: { nombre:'Funding Pips', riesgo:0.031, meta:{r1:10, r2:8, fund:4}, diario:4, total:12, diasMin:1 },   // 2 Step Flex
   FN: { nombre:'FundedNext',   riesgo:0.028, meta:{r1:8,  r2:5, fund:4}, diario:5, total:10 }
 };
 const firma = c => FIRMAS[c?.firma] || FIRMAS.FP;
@@ -377,7 +378,7 @@ const dirDe = c => { const s = S.sorteo; if (!s) return 0; if (s.dirs) return s.
 const txtDir = d => d === 1 ? 'Compra' : d === -1 ? 'Venta' : '—';
 const META_DEF = {r1:10, r2:8, fund:4};
 // Pronóstico propio (prueba del ojo): uno por firma y por día, fijado antes del sorteo.
-const firmaId = c => (c && c.firma) || 'FP';
+const firmaId = c => { const f = (c && c.firma) || 'FP'; return f === 'FP5' ? 'FP' : f; };   // misma firma = mismo sorteo
 function pronLeer(f){ try { return JSON.parse(prefs('odd_pron_' + (f || S.hoy)) || '{}'); } catch(e){ return {}; } }
 const pronDe = (c, f) => pronLeer(f)[firmaId(c)] || 0;
 function monedaDe(c, f){
@@ -436,6 +437,7 @@ function diasGanadores(c){
   return Object.values(porDia).filter(v => v >= c.tamano*DIA_GANADOR - 0.005).length;
 }
 function necesitaDias(c){ return (c.reparto||80) === 95 ? Math.max(0, DIAS_GANADORES - diasGanadores(c)) : 0; }
+function diasOperados(c){ return new Set(S.hist.filter(h=>h.cuenta===c.id && h.tipo==='operacion').map(h=>h.fecha)).size; }
 function opsHoy(c){ return S.hist.filter(h=>h.cuenta===c.id && h.fecha===S.hoy && h.tipo==='operacion').length; }
 
 function render(){
@@ -500,7 +502,9 @@ function renderHoy(){
     av.hidden = false; av.classList.add('ok');
     av.textContent = c.tipo === 'fund'
       ? 'Ciclo cumplido. No abras más operaciones hasta pedir el cobro. Cuando lo pidas, regístralo en Cuentas → Registrar cobro.'
-      : 'Meta alcanzada. No abras más operaciones en esta cuenta y espera el correo de ' + firma(c).nombre + '. Luego cámbiala de fase en Cuentas.';
+      : (diasOperados(c) < (firma(c).diasMin||0)
+          ? 'Meta alcanzada, pero esta fase pide ' + firma(c).diasMin + ' días operados y llevas ' + diasOperados(c) + '. Abre 0.01 lote cada día (moneda, mismo SL y TP) hasta completarlos; luego espera el correo de ' + firma(c).nombre + '.'
+          : 'Meta alcanzada. No abras más operaciones en esta cuenta y espera el correo de ' + firma(c).nombre + '. Luego cámbiala de fase en Cuentas.');
   } else if (r.estado === 'stop') {
     av.hidden = false; av.classList.add('bad');
     av.textContent = r.motivo === 'total' ? 'Estás muy cerca del límite total. Hoy no se opera en esta cuenta.' : 'Ya usaste el límite de pérdida de hoy. No se opera hasta mañana.';
@@ -512,24 +516,31 @@ function renderHoy(){
     av.hidden = false; av.classList.add('warn'); av.textContent = 'Es viernes: ciérrala a las 4:30 PM sí o sí. Nada puede quedar abierto el fin de semana.';
   }
 
-  // noticias
-  const not = document.querySelector('input[name="noticias"]:checked')?.value || null;
-  $('campoHoraNoticia').hidden = not !== 'manana';
-  const an = $('avisoNoticias'); an.hidden = true; an.className = 'note';
-  let bloqueoNoticia = false;
-  if (not === 'no') { an.hidden=false; an.classList.add('ok'); an.textContent='Puedes operar a tu hora de siempre.'; }
-  if (not === 'manana') {
+  // noticias (candado: sin revisar noticias no hay lote; con noticia roja, se abre 10 min después)
+  let not = document.querySelector('input[name="noticias"]:checked')?.value || null;
+  if (not === 'manana' || not === 'tarde') not = 'hora';
+  $('campoHoraNoticia').hidden = not !== 'hora';
+  const an = $('avisoNoticias'); an.hidden = false; an.className = 'note';
+  let bloqueoNoticia = false; S.bloqueoHasta = null; S.motivoBloqueo = '';
+  const ahoraCcs = (() => { const d = new Date(new Date().toLocaleString('en-US',{timeZone:'America/Caracas'})); return d.getHours()*60 + d.getMinutes(); })();
+  const hhmm = m => String(Math.floor(m/60)).padStart(2,'0') + ':' + String(m%60).padStart(2,'0');
+  if (!not) {
+    bloqueoNoticia = true; S.motivoBloqueo = 'primero revisa las noticias (paso 1)';
+    an.classList.add('bad'); an.textContent = 'Paso obligatorio: revisa las noticias antes de sortear y abrir. Sin esto no hay lote.';
+  } else if (not === 'no') {
+    an.classList.add('ok'); an.textContent = 'Sin noticias rojas: puedes operar a tu hora de siempre.';
+  } else {
     const h = $('horaNoticia').value;
-    let txt = 'Abre al menos 10 minutos después de la noticia, cuando el spread vuelva a la normalidad (1 pip o menos).';
-    if (h) { const [hh,mm] = h.split(':').map(Number); const t = hh*60+mm+10; txt = 'Abre a partir de las ' + String(Math.floor(t/60)).padStart(2,'0') + ':' + String(t%60).padStart(2,'0') + ', con el spread en 1 pip o menos.'; }
-    an.hidden=false; an.classList.add('warn'); an.textContent = txt;
+    if (!h) { bloqueoNoticia = true; S.motivoBloqueo = 'escribe la hora de la noticia'; an.classList.add('bad'); an.textContent = 'Escribe la hora de la noticia roja para saber desde cuándo puedes abrir.'; }
+    else {
+      const [hh,mm] = h.split(':').map(Number); const libre = hh*60 + mm + 10;
+      if (libre >= 16*60 + 20) { bloqueoNoticia = true; S.motivoBloqueo = 'noticia muy tarde: hoy no se opera'; an.classList.add('bad'); an.textContent = 'La noticia es tan tarde que no queda tiempo antes de las 4:30 PM. Hoy no se opera.'; }
+      else if (ahoraCcs < libre) {
+        bloqueoNoticia = true; S.bloqueoHasta = libre; S.motivoBloqueo = 'hasta las ' + hhmm(libre) + ' por la noticia';
+        an.classList.add('bad'); an.textContent = 'Espera: abre a partir de las ' + hhmm(libre) + '. Si abres antes, la noticia te agarra con la operación abierta y el SL puede deslizarse más allá del colchón y romper el límite diario. Así se perdió la cuenta del 4 de diciembre. Puedes sortear ya; la dirección no cambia.';
+      } else { an.classList.add('ok'); an.textContent = 'Ya pasaron 10 minutos de la noticia. Revisa que el spread esté en ~1 pip y abre.'; }
+    }
   }
-  if (not === 'tarde') {
-    an.hidden=false;
-    if (c.tipo === 'fund') { an.classList.add('bad'); an.textContent = 'Hoy no operes en la cuenta fondeada. Si el SL o el TP se ejecutan cerca de la noticia, ' + firma(c).nombre + ' puede quitarte parte o toda la ganancia, y si eso te hace pasar un límite, pierdes la cuenta.'; bloqueoNoticia = true; }
-    else { an.classList.add('warn'); an.textContent = 'En el reto se permite, pero el precio puede saltar y deslizar tu SL o tu TP. Si prefieres evitarlo, espera a mañana.'; }
-  }
-  if (!not && c.tipo === 'fund') { an.hidden=false; an.classList.add('warn'); an.textContent='En la cuenta fondeada este paso es obligatorio antes de abrir.'; }
 
   // dirección
   const pron = pronDe(c), mon = dirDe(c), dir = dirUsada(c);
@@ -546,6 +557,7 @@ function renderHoy(){
   $('fuenteDir').textContent = pron ? 'Operas tu pronóstico' + (mon ? ' · la moneda dijo ' + txtDir(mon) : '') : '';
   $('fuenteDir').hidden = !pron;
   $('sortear').hidden = !!S.sorteo;
+  $('sortear').disabled = !not;   // primero noticias, después moneda
   if (!$('fechaOp').value) $('fechaOp').value = S.hoy;
   $('fechaOp').max = S.hoy;
 
@@ -565,6 +577,7 @@ function renderHoy(){
     dd('Comisión al abrir', fmt(mini.comision));
   } else if (!puede) {
     lote.textContent = '—';
+    if (bloqueoNoticia) { const a=document.createElement('dt'); a.textContent='Bloqueado'; const b=document.createElement('dd'); b.textContent=S.motivoBloqueo; det.append(a,b); }
   } else {
     S.loteHoy = r.lote;
     lote.textContent = r.lote.toFixed(2);
@@ -692,7 +705,7 @@ function editar(c){
 }
 function limpiarForm(){
   S.editando = null; $('tituloForm').textContent = 'Agregar cuenta';
-  $('fNumero').value=''; $('fTamano').value='5000'; $('fTipo').value='r1'; $('fBalance').value=''; $('fMeta').value='10'; $('fDiario').value='4'; $('fTotal').value='12'; $('fActivo').value='EURUSD'; $('fReparto').value='80'; $('fFirma').value='FP';
+  $('fNumero').value=''; $('fTamano').value='5000'; $('fTipo').value='r1'; $('fBalance').value=''; $('fMeta').value='8'; $('fDiario').value='5'; $('fTotal').value='10'; $('fActivo').value='EURUSD'; $('fReparto').value='80'; $('fFirma').value='FP5';
   $('cancelarEdicion').hidden = true;
 }
 
@@ -745,6 +758,7 @@ $('balance').addEventListener('change', async () => {
 });
 document.querySelectorAll('input[name="noticias"]').forEach(r => r.addEventListener('change', () => { prefs('odd_not_'+S.hoy, r.value); renderHoy(); }));
 $('horaNoticia').addEventListener('input', () => { prefs('odd_hora_'+S.hoy, $('horaNoticia').value); renderHoy(); });
+setInterval(() => { if (!S.bloqueoHasta) return; const d = new Date(new Date().toLocaleString('en-US',{timeZone:'America/Caracas'})); if (d.getHours()*60 + d.getMinutes() >= S.bloqueoHasta) renderHoy(); }, 20000);
 $('entrada').addEventListener('input', () => { const c = cuentaSel(); if (c) prefs('odd_ent_' + S.hoy + '_' + c.id, $('entrada').value); renderHoy(); });
 
 function ponerPron(v){
@@ -817,7 +831,7 @@ $('guardarCuenta').onclick = async () => {
 (function restaurar(){
   const t = prefs('odd_tab'); if (t) tab(t);
   S.sel = prefs('odd_sel');
-  const n = prefs('odd_not_'+S.hoy); if (n) { const r = document.querySelector('input[name="noticias"][value="'+n+'"]'); if (r) r.checked = true; }
+  let n = prefs('odd_not_'+S.hoy); if (n === 'manana' || n === 'tarde') n = 'hora'; if (n) { const r = document.querySelector('input[name="noticias"][value="'+n+'"]'); if (r) r.checked = true; }
   const h = prefs('odd_hora_'+S.hoy); if (h) $('horaNoticia').value = h;
 })();
 render();
